@@ -18,7 +18,9 @@ signal warm_progress(fraction: float)
 ## area is revealed in instalments: everything starts culled and comes back a
 ## batch per frame, the batch sized so that no single frame runs long. It
 ## happens behind the travel fade, or the loading curtain on first boot.
-const WARM_TARGET_MS := 120
+## Behind the curtain a frame can run long without anyone seeing it; this
+## budget only has to stay well clear of the browser's unresponsive-page alarm.
+const WARM_TARGET_MS := 250
 
 var current_area: Node3D = null
 var current_area_id := ""
@@ -192,7 +194,7 @@ func _warm_reveal(area: Node) -> void:
 	for gi in items:
 		gi.visibility_range_end = 0.001
 	var i := 0
-	var batch := 4
+	var batch := 24
 	var last := Time.get_ticks_msec()
 	while i < items.size():
 		var stop := mini(i + batch, items.size())
@@ -209,7 +211,7 @@ func _warm_reveal(area: Node) -> void:
 		if took < WARM_TARGET_MS:
 			batch = mini(batch * 2, 1024)
 		elif took > WARM_TARGET_MS * 2:
-			batch = maxi(batch >> 1, 1)
+			batch = maxi(batch >> 1, 2)
 
 
 func _collect_geometry(n: Node, out: Array[GeometryInstance3D]) -> void:

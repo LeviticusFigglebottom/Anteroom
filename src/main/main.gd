@@ -174,20 +174,24 @@ func _process(_delta: float) -> void:
 ## The browser shows our loading screen until this fires: the first frames of a
 ## web build draw placeholder materials while the shaders compile, and nobody
 ## needs to watch that happen.
+## Frames to draw after the first area is fully revealed before lifting the
+## curtain (the reveal already compiled its shaders, so a few is plenty).
+const WEB_READY_FRAMES := 3
+
 func _signal_web_ready() -> void:
-	if _web_frames > 8 or not OS.has_feature("web"):
+	if _web_frames > WEB_READY_FRAMES or not OS.has_feature("web"):
 		return
 	# hold the curtain until the first area has been built and fully revealed
 	if World.traveling or World.current_area == null:
 		return
 	_web_frames += 1
-	if _web_frames == 8:
+	if _web_frames == WEB_READY_FRAMES:
 		JavaScriptBridge.eval("window.anteroomReady && window.anteroomReady();", true)
 
 
 ## Web: tell the loading screen how far the first area's reveal has got.
 func _on_warm_progress(fraction: float) -> void:
-	if _web_frames >= 8:
+	if _web_frames >= WEB_READY_FRAMES:
 		return
 	JavaScriptBridge.eval("window.anteroomWarm && window.anteroomWarm(%.3f);" % fraction, true)
 
