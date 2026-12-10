@@ -327,6 +327,10 @@ func _input(event: InputEvent) -> void:
 	# Mouse look is forwarded from here (the root viewport) so it never depends
 	# on events propagating into the SubViewport. Clicking while the cursor is
 	# free re-captures it.
+	# mouse events the browser synthesises from touches: the Touch overlay
+	# handles looking on phones, and there is no cursor to capture
+	if event.device == InputEvent.DEVICE_ID_EMULATION or (event is InputEventMouse and Touch.owns_pointer()):
+		return
 	if event is InputEventMouseMotion and not title_open and not paused and Game.player:
 		# screen_relative is unaffected by the window stretch, so sensitivity is stable
 		Game.player.on_mouse_motion(event.screen_relative)

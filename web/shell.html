@@ -179,7 +179,14 @@ const engine = new Engine(GODOT_CONFIG);
 			document.getElementById('canvas').focus();
 		}
 		window.anteroomReady = open;
-		window.setTimeout(open, 20000);
+		// the first area is revealed in small steps so the tab never freezes;
+		// show that progress, and only give up waiting if it stalls
+		let giveUp = window.setTimeout(open, 20000);
+		window.anteroomWarm = function (f) {
+			hint.textContent = 'letting your eyes adjust · ' + Math.round(f * 100) + '%';
+			window.clearTimeout(giveUp);
+			giveUp = window.setTimeout(open, 20000);
+		};
 	}, fail);
 }());
 	</script>

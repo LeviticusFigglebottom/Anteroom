@@ -30,6 +30,7 @@ Settings="*res://src/core/settings.gd"
 Game="*res://src/core/game.gd"
 World="*res://src/core/world.gd"
 Audio="*res://src/core/audio_director.gd"
+Touch="*res://src/ui/touch_controls.gd"
 
 [debug]
 

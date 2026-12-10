@@ -9,6 +9,16 @@ extends Node
 signal travel_started(area_id: String, spawn_id: String)
 signal area_changed(area_id: String, spawn_id: String)
 signal area_built(area: Node3D)
+## Web only: how much of a freshly built area has been revealed (0..1). See _warm_reveal().
+signal warm_progress(fraction: float)
+
+## Web builds compile each new shader the first time something using it is
+## drawn, all inside one frame. Drawing a whole area on its first frame froze
+## the tab for seconds (Firefox offers to stop the page). So on the web a new
+## area is revealed in instalments: everything starts culled and comes back a
+## batch per frame, the batch sized so that no single frame runs long. It
+## happens behind the travel fade, or the loading curtain on first boot.
+const WARM_TARGET_MS := 120
 
 var current_area: Node3D = null
 var current_area_id := ""
@@ -61,6 +71,9 @@ func travel(area_id: String, spawn_id: String = "default", opts: Dictionary = {}
 		push_error("World.travel: could not load %s" % scene_path)
 		_abort_travel("That door leads nowhere yet.")
 		return
+	if OS.has_feature("web"):
+		# a frame between loading and building keeps the browser's tasks short
+		await get_tree().process_frame
 	var area := scene.instantiate()
 	if not (area is AreaBase):
 		push_error("World.travel: %s is not an AreaBase" % scene_path)
@@ -79,6 +92,7 @@ func travel(area_id: String, spawn_id: String = "default", opts: Dictionary = {}
 	if area.has_method("on_enter"):
 		area.on_enter(spawn_id, n)
 	area_built.emit(area)
+	await _warm_reveal(area)
 	Audio.set_ambience(String(info(area_id).get("ambience", "")))
 	if not quiet:
 		await get_tree().process_frame
@@ -163,3 +177,43 @@ func _unload_current() -> void:
 	area_root.remove_child(current_area)
 	current_area.queue_free()
 	current_area = null
+
+
+func _warm_reveal(area: Node) -> void:
+	if not OS.has_feature("web"):
+		return
+	var items: Array[GeometryInstance3D] = []
+	_collect_geometry(area, items)
+	if items.is_empty():
+		warm_progress.emit(1.0)
+		return
+	# visibility_range is unused elsewhere in the game, so it is free to borrow:
+	# an end distance of a millimetre culls the instance from every pass
+	for gi in items:
+		gi.visibility_range_end = 0.001
+	var i := 0
+	var batch := 4
+	var last := Time.get_ticks_msec()
+	while i < items.size():
+		var stop := mini(i + batch, items.size())
+		while i < stop:
+			var gi := items[i]
+			if is_instance_valid(gi):
+				gi.visibility_range_end = 0.0
+			i += 1
+		warm_progress.emit(float(i) / float(items.size()))
+		await get_tree().process_frame
+		var now := Time.get_ticks_msec()
+		var took := now - last
+		last = now
+		if took < WARM_TARGET_MS:
+			batch = mini(batch * 2, 1024)
+		elif took > WARM_TARGET_MS * 2:
+			batch = maxi(batch >> 1, 1)
+
+
+func _collect_geometry(n: Node, out: Array[GeometryInstance3D]) -> void:
+	if n is GeometryInstance3D:
+		out.append(n as GeometryInstance3D)
+	for c in n.get_children():
+		_collect_geometry(c, out)

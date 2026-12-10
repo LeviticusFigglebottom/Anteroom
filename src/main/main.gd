@@ -99,6 +99,10 @@ func _ready() -> void:
 		World.travel(start_area, start_spawn, {"duration": 0.2})
 	else:
 		hud.show_title()
+		if OS.has_feature("web"):
+			# let the engine's boot finish its frame before the first area is built
+			World.warm_progress.connect(_on_warm_progress)
+			await get_tree().process_frame
 		tour_start()
 
 
@@ -173,9 +177,19 @@ func _process(_delta: float) -> void:
 func _signal_web_ready() -> void:
 	if _web_frames > 8 or not OS.has_feature("web"):
 		return
+	# hold the curtain until the first area has been built and fully revealed
+	if World.traveling or World.current_area == null:
+		return
 	_web_frames += 1
 	if _web_frames == 8:
 		JavaScriptBridge.eval("window.anteroomReady && window.anteroomReady();", true)
+
+
+## Web: tell the loading screen how far the first area's reveal has got.
+func _on_warm_progress(fraction: float) -> void:
+	if _web_frames >= 8:
+		return
+	JavaScriptBridge.eval("window.anteroomWarm && window.anteroomWarm(%.3f);" % fraction, true)
 
 
 func _build_postfx() -> void:
